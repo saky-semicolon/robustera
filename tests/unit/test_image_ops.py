@@ -29,6 +29,7 @@ def ap(d, op, params, seed=0):
         ("contrast", {"reduction": 0.5}),
         ("occlusion", {"area": 0.25}),
         ("sensor_noise", {"sigma": 0.1, "shot": 0.5}),
+        ("salt_pepper", {"rate": 0.1}),
     ],
 )
 def test_image_ops_change_images_and_keep_dtype(imgs, op, params):
@@ -63,3 +64,35 @@ def test_image_op_on_tabular_rejected():
     d = EvalData.build(np.zeros((4, 3)), np.zeros(4))
     with pytest.raises(InvalidScenarioError, match="image"):
         ap(d, "gaussian_blur", {"sigma": 1.0})
+
+
+def test_salt_pepper_identity_reproducibility_and_values(imgs):
+    out0, ev0 = ap(imgs, "salt_pepper", {"rate": 0.0})
+    assert out0 is imgs and ev0[0]["realised_severity"] == 0.0
+
+    out1, ev1 = ap(imgs, "salt_pepper", {"rate": 0.2}, seed=42)
+    out2, _ = ap(imgs, "salt_pepper", {"rate": 0.2}, seed=42)
+    out3, _ = ap(imgs, "salt_pepper", {"rate": 0.2}, seed=7)
+    assert np.array_equal(out1.X.images, out2.X.images)
+    assert not np.array_equal(out1.X.images, out3.X.images)
+    assert ev1[0]["realised_severity"] == pytest.approx(0.2, abs=0.05)
+
+    changed = np.any(out1.X.images != imgs.X.images, axis=-1)
+    assert np.all(np.isin(out1.X.images[changed], [0, 255]))
+
+    # Common random numbers: larger rate nests the corrupted pixels of smaller rate.
+    out_hi, _ = ap(imgs, "salt_pepper", {"rate": 0.4}, seed=42)
+    assert np.array_equal(out_hi.X.images[changed], out1.X.images[changed])
+
+
+def test_salt_pepper_float_grayscale_and_bounds():
+    rng = np.random.default_rng(3)
+    d = EvalData.build(rng.random((4, 16, 16)).astype(np.float32), np.zeros(4))
+    out, ev = ap(d, "salt_pepper", {"rate": 0.2}, seed=1)
+    assert out.X.images.dtype == np.float32 and out.X.images.shape == d.X.images.shape
+    changed = out.X.images != d.X.images
+    assert ev[0]["realised_severity"] > 0
+    assert np.all(np.isin(out.X.images[changed], [0.0, 1.0]))
+
+    with pytest.raises(InvalidScenarioError, match="outside"):
+        ap(d, "salt_pepper", {"rate": 0.6})

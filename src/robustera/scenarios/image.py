@@ -205,3 +205,29 @@ class SensorNoise(_ImageOperator):
         return _wrap(data, new), OperatorResult(
             realised_severity=_mean_abs_change(x, new.as_float())
         )
+
+
+@register_operator
+class SaltPepper(_ImageOperator):
+    """Salt-and-pepper (impulse) noise setting ``rate`` fraction of pixels to 0 or 1."""
+
+    name = "salt_pepper"
+    cost_per_row = 0.05
+
+    def params(self) -> list[ParamSpec]:
+        return [ParamSpec(name="rate", low=0.0, high=0.5, identity=0.0)]
+
+    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+        imgs = _images(data, self.name)
+        rate = values["rate"]
+        if rate <= 0:
+            return data, OperatorResult(realised_severity=0.0)
+        x = imgs.as_float()
+        u = rng.random(x.shape[:3])  # drawn independently of rate (CRN)
+        half = 0.5 * rate
+        pepper = u < half
+        salt = u >= 1.0 - half
+        x[pepper] = 0.0
+        x[salt] = 1.0
+        realised = float(np.mean(pepper | salt))
+        return _wrap(data, imgs.from_float(x)), OperatorResult(realised_severity=realised)

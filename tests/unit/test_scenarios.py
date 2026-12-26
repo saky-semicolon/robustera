@@ -66,6 +66,7 @@ def test_all_builtin_operators_registered():
         "contrast",
         "occlusion",
         "sensor_noise",
+        "salt_pepper",
     }
     assert expected <= set(OPERATORS.names())
 
