@@ -17,6 +17,8 @@ All notable changes are documented here. The format follows
 - A weekly post-release workflow installs the published package from PyPI on Linux, macOS
   and Windows with Python 3.10 to 3.14 and runs that release's tests against it.
 - A CI job runs the test suite with every dependency at its lowest allowed version.
+- A test runs every script in `examples/` (marked `slow`), so a new example is checked
+  without being added to the CI workflow by name.
 
 ### Fixed
 - The minimum Typer version is now 0.16. With Typer 0.9 to 0.15, which 0.1.0 allowed,
