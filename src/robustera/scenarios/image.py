@@ -232,6 +232,7 @@ class SaltPepper(_ImageOperator):
         realised = float(np.mean(pepper | salt))
         return _wrap(data, imgs.from_float(x)), OperatorResult(realised_severity=realised)
 
+
 @register_operator
 class Pixelate(_ImageOperator):
     """Pixelate images by averaging squarre blocks of size ``round(factor)``."""
@@ -242,8 +243,8 @@ class Pixelate(_ImageOperator):
     def params(self) -> list[ParamSpec]:
         return [ParamSpec(name="factor", low=1.0, high=8.0, identity=1.0)]
 
-    def apply(self,data, values, rng, schema):
-        imgs= _images(data, self.name)
+    def apply(self, data, values, rng, schema):
+        imgs = _images(data, self.name)
         block = int(round(values["factor"]))
         if block <= 1:
             return data, OperatorResult(realised_severity=0)
@@ -266,10 +267,7 @@ class Pixelate(_ImageOperator):
                 y1 = min(y0 + block, h)
                 for x0 in range(0, w, block):
                     x1 = min(x0 + block, w)
-                    out[..., y0:y1, x0:x1] = x[..., y0:y1, x0:x1].mean(
-                        axis=(-2, -1), keepdims=True
-                    )
+                    out[..., y0:y1, x0:x1] = x[..., y0:y1, x0:x1].mean(axis=(-2, -1), keepdims=True)
 
         realised = float(block)
         return _wrap(data, imgs.from_float(out)), OperatorResult(realised_severity=realised)
-
