@@ -30,6 +30,7 @@ def ap(d, op, params, seed=0):
         ("occlusion", {"area": 0.25}),
         ("sensor_noise", {"sigma": 0.1, "shot": 0.5}),
         ("salt_pepper", {"rate": 0.1}),
+        ("pixelate",{"factor":4.0}),
     ],
 )
 def test_image_ops_change_images_and_keep_dtype(imgs, op, params):
