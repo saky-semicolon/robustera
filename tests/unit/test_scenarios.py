@@ -57,6 +57,7 @@ def test_all_builtin_operators_registered():
         "feature_dropout",
         "group_dropout",
         "gaussian_noise",
+        "quantize",
         "affine_shift",
         "category_shift",
         "subgroup_reweight",
@@ -193,6 +194,95 @@ def test_affine_shift(tab):
     d, s = tab
     out, _ = run("affine_shift", {"scale": 0.5, "shift": 0.0}, d, s, config={"features": ["b"]})
     np.testing.assert_allclose(out.X["b"], d.X["b"] * 1.5)
+
+
+def test_quantize_identity_selection_and_distortion():
+    x = np.linspace(0.0, 10.0, 201)
+    other = np.linspace(-5.0, 5.0, 201)
+    X = np.column_stack([x, other])
+    d = EvalData.build(X, (x > 5.0).astype(int), feature_names=["a", "b"])
+    s = TabularSchema.infer(d.X)
+
+    # Identity at step=0 returns the input unchanged.
+    out0, ev0 = run("quantize", {"step": 0.0}, d, s, config={"features": ["a"]})
+    assert out0 is d and ev0[0]["realised_severity"] == 0.0
+
+    # Calling apply directly at step=0 also returns the input unchanged.
+    op = make_operator("quantize", {"features": ["a"]})
+    direct_out, direct_ev = op.apply(d, {"step": 0.0}, np.random.default_rng(0), s)
+    assert direct_out is d and direct_ev.realised_severity == 0.0
+
+    # Only selected features are modified; input is not mutated.
+    orig_a = d.X["a"].copy()
+    orig_b = d.X["b"].copy()
+    out_small, ev_small = run("quantize", {"step": 0.25}, d, s, config={"features": ["a"]})
+    out_large, ev_large = run("quantize", {"step": 1.0}, d, s, config={"features": ["a"]})
+    np.testing.assert_array_equal(d.X["a"], orig_a)
+    np.testing.assert_array_equal(d.X["b"], orig_b)
+    np.testing.assert_array_equal(out_small.X["b"], orig_b)
+    np.testing.assert_array_equal(out_large.X["b"], orig_b)
+
+    # Matches formula round(x / (step * sd)) * step * sd.
+    sd_a = s["a"].scale
+    expected_small = np.round(orig_a / (0.25 * sd_a)) * (0.25 * sd_a)
+    expected_large = np.round(orig_a / (1.0 * sd_a)) * (1.0 * sd_a)
+    np.testing.assert_allclose(out_small.X["a"], expected_small)
+    np.testing.assert_allclose(out_large.X["a"], expected_large)
+
+    # Larger step produces greater distortion.
+    assert ev_large[0]["realised_severity"] > ev_small[0]["realised_severity"] > 0.0
+
+
+def test_quantize_edge_cases_and_validation():
+    # Zero standard deviation (constant feature) and missing values.
+    const = np.full(10, 5.0)
+    with_nan = np.array([0.0, np.nan, 1.0, 2.0, np.nan, 3.0, 4.0, 5.0, 6.0, 7.0])
+    all_nan = np.full(10, np.nan)
+    X = np.column_stack([const, with_nan, all_nan])
+    d = EvalData.build(X, np.zeros(10, dtype=int), feature_names=["const", "with_nan", "all_nan"])
+    s = TabularSchema.infer(d.X)
+
+    # Constant feature falls back to reference sd=1.0 (no division by zero).
+    out_c, ev_c = run("quantize", {"step": 2.0}, d, s, config={"features": ["const"]})
+    assert np.all(np.isfinite(out_c.X["const"]))
+    np.testing.assert_allclose(out_c.X["const"], np.round(const / 2.0) * 2.0)
+    assert ev_c[0]["realised_severity"] == pytest.approx(1.0)
+
+    # Missing values are preserved and excluded from realised_severity.
+    out_n, ev_n = run("quantize", {"step": 0.5}, d, s, config={"features": ["with_nan"]})
+    assert np.array_equal(np.isnan(out_n.X["with_nan"]), np.isnan(with_nan))
+    assert np.isfinite(ev_n[0]["realised_severity"]) and ev_n[0]["realised_severity"] >= 0.0
+
+    # All-NaN feature yields realised_severity 0.0 and remains all NaN.
+    out_a, ev_a = run("quantize", {"step": 0.5}, d, s, config={"features": ["all_nan"]})
+    assert np.isnan(out_a.X["all_nan"]).all()
+    assert ev_a[0]["realised_severity"] == 0.0
+
+    # Parameter validation and ScenarioSpace config usage.
+    with pytest.raises(InvalidScenarioError, match="outside"):
+        run("quantize", {"step": 2.5}, d, s, config={"features": ["with_nan"]})
+    with pytest.raises(InvalidScenarioError, match="outside"):
+        run("quantize", {"step": -0.1}, d, s, config={"features": ["with_nan"]})
+    with pytest.raises(InvalidScenarioError, match="unknown parameters"):
+        run("quantize", {"scale": 0.5}, d, s, config={"features": ["with_nan"]})
+    with pytest.raises(InvalidScenarioError, match="invalid config"):
+        make_operator("quantize", {"bogus": 1})
+
+    sp = ScenarioSpace([{"operator": "quantize", "params": {"step": [0.0, 2.0]}}])
+    assert sp.names == ["quantize.step"]
+    spec = sp.to_scenario({"quantize.step": 1.0}, seed=0)
+    out_sp, ev_sp = apply_scenario(spec, d, s)
+    assert ev_sp[0]["operator"] == "quantize"
+    assert out_sp.n_rows == d.n_rows
+
+
+@requires_pandas
+def test_quantize_rejects_categorical_and_immutable(tab):
+    d, s = tab
+    with pytest.raises(InvalidScenarioError, match="categorical"):
+        run("quantize", {"step": 0.5}, d, s, config={"features": ["c"]})
+    with pytest.raises(InvalidScenarioError, match="immutable"):
+        run("quantize", {"step": 0.5}, d, s, config={"features": ["id"]})
 
 
 @requires_pandas

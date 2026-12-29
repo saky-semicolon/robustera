@@ -441,6 +441,67 @@ class GaussianNoise(Operator):
 
 
 @register_operator
+class Quantize(Operator):
+    """Quantize numeric features to multiples of ``step * sd``, where ``sd`` is each
+    feature's reference standard deviation (the search split's, so every split uses the
+    same bin width)."""
+
+    name = "quantize"
+    cost_per_row = 0.01
+
+    class Config(Operator.Config):
+        features: list[str] | None = None
+
+    def params(self) -> list[ParamSpec]:
+        return [
+            ParamSpec(
+                name="step",
+                low=0.0,
+                high=2.0,
+                identity=0.0,
+                description="Quantization bin width in units of the feature's reference "
+                "std (from the search split).",
+            )
+        ]
+
+    def validate_schema(self, schema: TabularSchema | None, data: EvalData) -> None:
+        _resolve_features(self.config.features, data, schema, self.name, kinds=("numeric",))
+        if schema is None and self.config.features is None:
+            t = _table(data, self.name)
+            bad = [n for n in t.names if t[n].dtype.kind != "f"]
+            if bad:
+                raise InvalidScenarioError(
+                    f"quantize: non-numeric features {bad}; pass features= or a schema"
+                )
+
+    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+        table = _table(data, self.name)
+        feats = _resolve_features(self.config.features, data, schema, self.name, kinds=("numeric",))
+        step = values["step"]
+        if step == 0.0:
+            return data, OperatorResult(realised_severity=0.0)
+        updates, moved = {}, []
+        for f in feats:
+            col = table[f].astype(float)
+            sd = _reference_sd(f, col, schema)
+            width = step * sd
+            new = np.round(col / width) * width
+            ok = np.isfinite(col)
+            moved.append(
+                float(np.mean(np.abs(new[ok] - col[ok])) / (sd or 1.0)) if ok.any() else 0.0
+            )
+            updates[f] = new
+        res = OperatorResult(realised_severity=float(np.mean(moved)) if moved else 0.0)
+        return EvalData(
+            X=table.with_columns(updates),
+            y=data.y,
+            groups=data.groups,
+            clusters=data.clusters,
+            name=data.name,
+        ), res
+
+
+@register_operator
 class AffineShift(Operator):
     """Covariate drift: ``x -> x * (1 + scale) + shift * std`` (unit/calibration drift)."""
 
