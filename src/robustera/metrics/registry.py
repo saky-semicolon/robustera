@@ -283,6 +283,14 @@ _BUILTIN = [
         description="Median absolute error.",
     ),
     MetricDef(
+        "mape",
+        "regression",
+        "lower",
+        _regr(F.mape),
+        best=0.0,
+        description="Mean absolute percentage error, as a fraction (0.1 is 10%).",
+    ),
+    MetricDef(
         "rmse",
         "regression",
         "lower",

@@ -71,6 +71,8 @@ def test_regression_metrics(n, seed):
     assert abs(F.mae(y, yp) - M.mean_absolute_error(y, yp)) < TOL
     assert abs(F.max_error(y, yp) - M.max_error(y, yp)) < TOL
     assert abs(F.medae(y, yp) - M.median_absolute_error(y, yp)) < TOL
+    mape_ref = M.mean_absolute_percentage_error(y, yp)
+    assert abs(F.mape(y, yp) - mape_ref) < TOL * max(1.0, abs(mape_ref))
     assert abs(F.rmse(y, yp) - np.sqrt(M.mean_squared_error(y, yp))) < TOL
     assert abs(F.r2(y, yp) - M.r2_score(y, yp)) < TOL
 

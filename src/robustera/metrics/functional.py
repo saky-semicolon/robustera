@@ -246,6 +246,14 @@ def medae(y: np.ndarray, yp: np.ndarray) -> float:
     return float(np.median(np.abs(y - yp)))
 
 
+def mape(y: np.ndarray, yp: np.ndarray) -> float:
+    """Mean absolute percentage error as a fraction (0.1 means 10%), scikit-learn's
+    definition: ``mean(|y - yp| / max(|y|, eps))`` with float64 ``eps``, so a zero target
+    gives a large but finite value rather than a divergence."""
+    eps = np.finfo(np.float64).eps
+    return float(np.mean(np.abs(y - yp) / np.maximum(np.abs(y), eps)))
+
+
 def rmse(y: np.ndarray, yp: np.ndarray) -> float:
     return float(np.sqrt(np.mean((y - yp) ** 2)))
 
