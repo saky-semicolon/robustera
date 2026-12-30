@@ -231,3 +231,42 @@ class SaltPepper(_ImageOperator):
         x[salt] = 1.0
         realised = float(np.mean(pepper | salt))
         return _wrap(data, imgs.from_float(x)), OperatorResult(realised_severity=realised)
+
+
+@register_operator
+class Pixelate(_ImageOperator):
+    """Pixelate images by averaging square blocks of size ``round(factor)``."""
+
+    name = "pixelate"
+    cost_per_row = 0.05
+
+    def params(self) -> list[ParamSpec]:
+        return [ParamSpec(name="factor", low=1.0, high=8.0, identity=1.0)]
+
+    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+        imgs = _images(data, self.name)
+        block = int(round(values["factor"]))
+        if block <= 1:
+            return data, OperatorResult(realised_severity=0.0)
+
+        x = imgs.as_float()
+        out = np.empty_like(x)
+        if x.ndim == 4:
+            h, w = x.shape[-3], x.shape[-2]
+            for y0 in range(0, h, block):
+                y1 = min(y0 + block, h)
+                for x0 in range(0, w, block):
+                    x1 = min(x0 + block, w)
+                    out[..., y0:y1, x0:x1, :] = x[..., y0:y1, x0:x1, :].mean(
+                        axis=(-3, -2), keepdims=True
+                    )
+        else:
+            h, w = x.shape[-2], x.shape[-1]
+            for y0 in range(0, h, block):
+                y1 = min(y0 + block, h)
+                for x0 in range(0, w, block):
+                    x1 = min(x0 + block, w)
+                    out[..., y0:y1, x0:x1] = x[..., y0:y1, x0:x1].mean(axis=(-2, -1), keepdims=True)
+
+        realised = _mean_abs_change(x, out)
+        return _wrap(data, imgs.from_float(out)), OperatorResult(realised_severity=realised)
