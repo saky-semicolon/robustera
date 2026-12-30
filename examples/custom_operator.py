@@ -8,13 +8,16 @@ replaced by the feature's median (a common failure mode of field devices).
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from sklearn.datasets import load_breast_cancer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 
 from robustera import EvalData, Operator, StressTest, register_operator
-from robustera.core.data import Table
+from robustera.core.data import Table, TabularSchema
+from robustera.core.errors import InvalidScenarioError
 from robustera.scenarios.base import OperatorResult, ParamSpec
 
 
@@ -33,8 +36,16 @@ class StuckSensor(Operator):
     def params(self) -> list[ParamSpec]:  # searched parameters and their legal ranges
         return [ParamSpec(name="rate", low=0.0, high=1.0, identity=0.0)]
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
-        table: Table = data.X
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
+        if not isinstance(data.X, Table):
+            raise InvalidScenarioError("stuck_sensor requires tabular data")
+        table = data.X
         feats = self.config.features or table.names
         # draw from the supplied rng only: it implements common random numbers, so a higher
         # rate sticks a superset of the readings stuck at a lower rate

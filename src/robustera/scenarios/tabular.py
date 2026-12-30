@@ -157,7 +157,13 @@ class MCAR(Operator):
     def validate_schema(self, schema: TabularSchema | None, data: EvalData) -> None:
         _resolve_features(self.config.features, data, schema, self.name)
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         feats = _resolve_features(self.config.features, data, schema, self.name)
         u = rng.random((table.n_rows, len(feats)))
@@ -212,7 +218,13 @@ class MAR(Operator):
     def is_identity(self, values: dict[str, Any]) -> bool:
         return bool(values["rate"] == 0.0)
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         feats = _resolve_features(self.config.features, data, schema, self.name)
         z = _standardised_rank(table[self.config.condition])
@@ -251,7 +263,13 @@ class MNAR(Operator):
     def is_identity(self, values: dict[str, Any]) -> bool:
         return bool(values["rate"] == 0.0)
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         feats = _resolve_features(self.config.features, data, schema, self.name)
         u = rng.random((table.n_rows, len(feats)))
@@ -307,7 +325,13 @@ class FeatureDropout(Operator):
     def validate_schema(self, schema: TabularSchema | None, data: EvalData) -> None:
         _resolve_features(self.config.features, data, schema, self.name)
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         feats = _resolve_features(self.config.features, data, schema, self.name)
         order = rng.permutation(len(feats))
@@ -361,7 +385,13 @@ class GroupDropout(Operator):
         for fs in self.config.groups.values():
             _resolve_features(fs, data, schema, self.name)
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         g = values["group"]
         feats = [] if g == "none" else self.config.groups[g]
@@ -412,7 +442,13 @@ class GaussianNoise(Operator):
                     f"gaussian_noise: non-numeric features {bad}; pass features= or a schema"
                 )
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         feats = _resolve_features(self.config.features, data, schema, self.name, kinds=("numeric",))
         z = rng.standard_normal((table.n_rows, len(feats)))
@@ -474,7 +510,13 @@ class Quantize(Operator):
                     f"quantize: non-numeric features {bad}; pass features= or a schema"
                 )
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         feats = _resolve_features(self.config.features, data, schema, self.name, kinds=("numeric",))
         step = values["step"]
@@ -534,7 +576,13 @@ class AffineShift(Operator):
     def validate_schema(self, schema: TabularSchema | None, data: EvalData) -> None:
         _resolve_features(self.config.features, data, schema, self.name, kinds=("numeric",))
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         feats = _resolve_features(self.config.features, data, schema, self.name, kinds=("numeric",))
         updates = {}
@@ -598,7 +646,13 @@ class CategoryShift(Operator):
     def validate_schema(self, schema: TabularSchema | None, data: EvalData) -> None:
         self._categories(data, schema)
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         table = _table(data, self.name)
         cats = self._categories(data, schema)
         col = table[self.config.feature]
@@ -613,7 +667,7 @@ class CategoryShift(Operator):
                 target = self.config.to
             else:
                 others = [c for c in cats if c != cur]
-                target = others[pick[i] % len(others)]
+                target = others[int(pick[i]) % len(others)]
             if _is_missing_scalar(cur) or target != cur:
                 changed += 1
             new[i] = target
@@ -688,7 +742,13 @@ class SubgroupReweight(Operator):
         if (~mask).sum() < 1:
             raise InvalidScenarioError("subgroup_reweight: subgroup covers all rows")
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         mask = self._mask(data)
         n = data.n_rows
         u = rng.random(n)

@@ -8,11 +8,12 @@ float32 in [0, 1] and returned in the input pixel convention (uint8 or float).
 from __future__ import annotations
 
 import io
+from typing import Any
 
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-from robustera.core.data import EvalData, ImageArray
+from robustera.core.data import EvalData, ImageArray, TabularSchema
 from robustera.core.errors import InvalidScenarioError
 from robustera.scenarios.base import Operator, OperatorResult, ParamSpec, register_operator
 
@@ -34,7 +35,7 @@ def _mean_abs_change(a: np.ndarray, b: np.ndarray) -> float:
 class _ImageOperator(Operator):
     modality = "image"
 
-    def validate_schema(self, schema, data):  # type: ignore[no-untyped-def]
+    def validate_schema(self, schema: TabularSchema | None, data: EvalData) -> None:
         _images(data, self.name)
 
 
@@ -48,11 +49,17 @@ class GaussianBlur(_ImageOperator):
     def params(self) -> list[ParamSpec]:
         return [ParamSpec(name="sigma", low=0.0, high=5.0, identity=0.0)]
 
-    def cost(self, values):  # type: ignore[no-untyped-def]
+    def cost(self, values: dict[str, Any]) -> float:
         # separable Gaussian filtering: kernel width (and cost) grows linearly with sigma
         return 0.0 if values["sigma"] <= 0 else self.cost_per_row * (1.0 + values["sigma"])
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         imgs = _images(data, self.name)
         x = imgs.as_float()
         s = values["sigma"]
@@ -77,7 +84,13 @@ class JPEGCompression(_ImageOperator):
             ParamSpec(name="quality", kind="int", low=1, high=100, identity=100, increasing=False)
         ]
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         try:
             from PIL import Image
         except ImportError as e:  # pragma: no cover - pillow is in the dev extra
@@ -109,7 +122,13 @@ class Brightness(_ImageOperator):
     def params(self) -> list[ParamSpec]:
         return [ParamSpec(name="delta", low=-1.0, high=1.0, identity=0.0)]
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         imgs = _images(data, self.name)
         x = imgs.as_float()
         new = imgs.from_float(x + values["delta"])
@@ -128,7 +147,13 @@ class Contrast(_ImageOperator):
     def params(self) -> list[ParamSpec]:
         return [ParamSpec(name="reduction", low=0.0, high=1.0, identity=0.0)]
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         imgs = _images(data, self.name)
         x = imgs.as_float()
         axes = tuple(range(1, x.ndim))
@@ -152,7 +177,13 @@ class Occlusion(_ImageOperator):
     def params(self) -> list[ParamSpec]:
         return [ParamSpec(name="area", low=0.0, high=0.8, identity=0.0)]
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         imgs = _images(data, self.name)
         x = imgs.as_float()
         n, h, w = x.shape[:3]
@@ -183,7 +214,13 @@ class SensorNoise(_ImageOperator):
             ParamSpec(name="shot", low=0.0, high=1.0, identity=0.0),
         ]
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         imgs = _images(data, self.name)
         x = imgs.as_float()
         z = rng.standard_normal(x.shape).astype(np.float32)
@@ -217,7 +254,13 @@ class SaltPepper(_ImageOperator):
     def params(self) -> list[ParamSpec]:
         return [ParamSpec(name="rate", low=0.0, high=0.5, identity=0.0)]
 
-    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+    def apply(
+        self,
+        data: EvalData,
+        values: dict[str, Any],
+        rng: np.random.Generator,
+        schema: TabularSchema | None,
+    ) -> tuple[EvalData, OperatorResult]:
         imgs = _images(data, self.name)
         rate = values["rate"]
         if rate <= 0:
