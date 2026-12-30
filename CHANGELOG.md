@@ -16,6 +16,8 @@ All notable changes are documented here. The format follows
   prints a JSON array of operators with their modality, parameters and description.
 - `medae` (median absolute error) metric for regression, parity-tested against scikit-learn.
 - `max_error` (maximum absolute error) metric for regression, parity-tested against scikit-learn.
+- `mape` (mean absolute percentage error, as a fraction) metric for regression,
+  parity-tested against scikit-learn.
 - `mcc` (Matthews correlation coefficient) metric for classification, parity-tested against scikit-learn.
 - `robustera metrics` lists the registered metrics with their task, direction and description,
   with `--format auto|text|json` like `robustera operators`.

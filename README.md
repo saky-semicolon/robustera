@@ -172,7 +172,7 @@ the outcome, and the reason says so. Details: [Concepts](https://saky-semicolon.
 | **Image perturbations** | `gaussian_blur`, `jpeg`, `brightness`, `contrast`, `occlusion`, `sensor_noise`, `salt_pepper` |
 | **Search** | `afbd` (default), `lse`, `sobol`, `random`, `grid`; checkpoint and resume; deterministic cache |
 | **Statistics** | row, cluster and block bootstrap; paired differences; Holm and Benjamini–Hochberg; per-gate tests; Wilson intervals; subgroup minimum support |
-| **Metrics** | accuracy, balanced accuracy, MCC, F1, precision, recall, AUROC, AUPRC, Brier, NLL, ECE, AURC, MAE, MedAE, Max Error (`max_error`), RMSE, R² (parity-tested against scikit-learn) |
+| **Metrics** | accuracy, balanced accuracy, MCC, F1, precision, recall, AUROC, AUPRC, Brier, NLL, ECE, AURC, MAE, MedAE, Max Error (`max_error`), MAPE, RMSE, R² (parity-tested against scikit-learn) |
 | **Reports** | self-contained HTML (no JavaScript), JSON with a schema, CSV, LaTeX, PDF/SVG/PNG figures |
 | **CLI** | `init`, `run`, `validate`, `replay`, `show`, `open`, `compare`, `operators`, `metrics`, `schema`, `version` |
 
