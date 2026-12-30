@@ -9,6 +9,9 @@ All notable changes are documented here. The format follows
 ### Added
 - `python -m robustera` runs the CLI, like the `robustera` console script, for when the
   virtual environment's `bin` folder is not on `PATH`.
+- `robustera schema --config` prints the JSON Schema of `robustera.yaml` (also committed
+  as `docs/schema/config.schema.json`), so editors can autocomplete config keys and flag
+  typos before a run starts.
 - `quantize` tabular perturbation operator (rounds numeric features to multiples of
   `step * sd` with `step` in `[0, 2]`, where `sd` is each feature's reference standard
   deviation).

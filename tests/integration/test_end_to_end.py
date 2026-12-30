@@ -278,6 +278,20 @@ def test_callable_model_and_unlabelled_run(small_clf):
     del st
 
 
+def _norm_schema(node):
+    """pydantic < 2.11 leaves out ``additionalProperties: true`` on open objects; that is
+    JSON Schema's default, so both spellings describe the same schema."""
+    if isinstance(node, dict):
+        return {
+            k: _norm_schema(v)
+            for k, v in node.items()
+            if not (k == "additionalProperties" and v is True)
+        }
+    if isinstance(node, list):
+        return [_norm_schema(v) for v in node]
+    return node
+
+
 def test_published_schema_is_current_and_validates(result):
     """The committed JSON Schema matches the code and accepts a real report."""
     import json
@@ -289,20 +303,49 @@ def test_published_schema_is_current_and_validates(result):
     path = Path(__file__).resolve().parents[2] / "docs" / "schema" / "report.schema.json"
     committed = json.loads(path.read_text(encoding="utf-8"))
 
-    def norm(node):
-        # pydantic < 2.11 leaves out `additionalProperties: true` on open objects; that is
-        # JSON Schema's default, so both spellings describe the same schema
-        if isinstance(node, dict):
-            return {
-                k: norm(v)
-                for k, v in node.items()
-                if not (k == "additionalProperties" and v is True)
-            }
-        if isinstance(node, list):
-            return [norm(v) for v in node]
-        return node
-
-    assert norm(committed) == norm(json.loads(json.dumps(json_schema()))), (
+    assert _norm_schema(committed) == _norm_schema(json.loads(json.dumps(json_schema()))), (
         "regenerate docs/schema/report.schema.json"
     )
     jsonschema.validate(json.loads(result.to_json()), committed)
+
+
+def test_published_config_schema_is_current_and_accepts_configs():
+    """The committed config JSON Schema matches RunConfig and accepts real configs."""
+    from pathlib import Path
+
+    import yaml
+
+    jsonschema = pytest.importorskip("jsonschema")
+    from robustera.cli.config import RunConfig
+    from robustera.cli.wizard import Answers, ScenarioChoice, config_text
+
+    root = Path(__file__).resolve().parents[2]
+    committed = json.loads(
+        (root / "docs" / "schema" / "config.schema.json").read_text(encoding="utf-8")
+    )
+    assert _norm_schema(committed) == _norm_schema(RunConfig.model_json_schema()), (
+        "regenerate docs/schema/config.schema.json with: robustera schema --config"
+    )
+
+    # Every example config validates against the schema.
+    examples = sorted((root / "examples" / "configs").glob("*.yaml"))
+    assert examples, "expected example configs under examples/configs/"
+    for path in examples:
+        jsonschema.validate(yaml.safe_load(path.read_text(encoding="utf-8")), committed)
+
+    # So does the config the init wizard writes.
+    wizard_text = config_text(
+        Answers(
+            source={"type": "sklearn", "name": "wine"},
+            task="classification",
+            model={
+                "estimator": "LogisticRegression",
+                "preprocess": ["SimpleImputer", "StandardScaler"],
+            },
+            split={"train": 0.4, "search": 0.3, "confirm": 0.3, "seed": 0},
+            metric="accuracy",
+            threshold=0.8,
+            scenarios=[ScenarioChoice("missing", "mcar", "rate", 0.5, 0.1)],
+        )
+    )
+    jsonschema.validate(yaml.safe_load(wizard_text), committed)

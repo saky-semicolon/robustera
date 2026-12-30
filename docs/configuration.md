@@ -2,8 +2,18 @@
 
 The YAML is read with `yaml.safe_load` and validated by pydantic models with
 `extra="forbid"`, so a misspelled key is an error (exit 2). Relative paths, including
-`output:`, are resolved against the config file's directory. The JSON Schema of the
-report is available from `robustera schema`.
+`output:`, are resolved against the config file's directory. The JSON Schema of this
+config file is published at
+<https://saky-semicolon.github.io/robustera/schema/config.schema.json> and can be printed
+with `robustera schema --config`; the report's schema is available from `robustera schema`.
+
+Editors with a YAML language server (the VS Code YAML extension, for example) can
+autocomplete keys and flag a typo such as `gate:` before anything runs. Add this as the
+first line of the config file:
+
+```yaml
+# yaml-language-server: $schema=https://saky-semicolon.github.io/robustera/schema/config.schema.json
+```
 
 ```yaml
 task: classification | regression

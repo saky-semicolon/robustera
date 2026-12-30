@@ -142,6 +142,10 @@ def test_misc_commands():
     assert runner.invoke(app, ["operators"]).exit_code == 0
     r = runner.invoke(app, ["schema"])
     assert r.exit_code == 0 and json.loads(r.stdout)["title"].startswith("Robustera report")
+    r = runner.invoke(app, ["schema", "--config"])
+    cfg_schema = json.loads(r.stdout)
+    assert r.exit_code == 0 and "gates" in cfg_schema["properties"]
+    assert cfg_schema["additionalProperties"] is False
     assert runner.invoke(app, ["version"]).stdout.strip()
     from robustera import __version__
 
