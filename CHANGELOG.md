@@ -7,6 +7,8 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `python -m robustera` runs the CLI, like the `robustera` console script, for when the
+  virtual environment's `bin` folder is not on `PATH`.
 - `quantize` tabular perturbation operator (rounds numeric features to multiples of
   `step * sd` with `step` in `[0, 2]`, where `sd` is each feature's reference standard
   deviation).

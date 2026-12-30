@@ -5,6 +5,8 @@ robustera [COMMAND] [OPTIONS]
 ```
 
 Every command has `--help`. The commands are grouped as `robustera --help` shows them.
+The same commands also work as `python -m robustera`, which is handy when the virtual
+environment's `bin` folder is not on `PATH`.
 
 ## Start here
 
