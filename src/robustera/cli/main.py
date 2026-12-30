@@ -597,8 +597,19 @@ def metrics(fmt: str = typer.Option("auto", "--format", "-f", help=FORMAT_HELP))
 
 
 @app.command(rich_help_panel="More")
-def schema() -> None:
-    """Print the JSON Schema of report.json."""
+def schema(
+    config: bool = typer.Option(
+        False,
+        "--config",
+        help="Print the robustera.yaml config JSON Schema instead of the report.json one.",
+    ),
+) -> None:
+    """Print the JSON Schema of report.json (of the config with --config)."""
+    if config:
+        from robustera.cli.config import RunConfig
+
+        typer.echo(json.dumps(RunConfig.model_json_schema(), indent=2))
+        return
     from robustera.reporting.schema import json_schema
 
     typer.echo(json.dumps(json_schema(), indent=2))

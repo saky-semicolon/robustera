@@ -7,6 +7,9 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `robustera schema --config` prints the JSON Schema of `robustera.yaml` (also committed
+  as `docs/schema/config.schema.json`), so editors can autocomplete config keys and flag
+  typos before a run starts.
 - `quantize` tabular perturbation operator (rounds numeric features to multiples of
   `step * sd` with `step` in `[0, 2]`, where `sd` is each feature's reference standard
   deviation).

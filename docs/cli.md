@@ -106,7 +106,10 @@ commands.
 
 ### `robustera schema`
 
-Prints the JSON Schema of `report.json`.
+Prints the JSON Schema of `report.json`. With `--config` it prints the JSON Schema of
+the `robustera.yaml` config instead (also published as
+`docs/schema/config.schema.json`), for editor autocomplete; see
+[Configuration](configuration.md).
 
 ### `robustera version`
 

@@ -1,0 +1,701 @@
+{
+  "$defs": {
+    "Budget": {
+      "additionalProperties": false,
+      "description": "Resource caps for a run (search + confirmation).",
+      "properties": {
+        "max_evaluations": {
+          "default": 100,
+          "description": "Scenario evaluations on search data.",
+          "minimum": 1,
+          "title": "Max Evaluations",
+          "type": "integer"
+        },
+        "max_predictions": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Total model rows predicted (search + reserved confirmation).",
+          "title": "Max Predictions"
+        },
+        "max_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Wall-clock cap for the search phases (confirmation is reserved).",
+          "title": "Max Seconds"
+        },
+        "confirmation_evaluations": {
+          "default": 10,
+          "description": "Evaluations reserved for confirmation on independent data.",
+          "minimum": 0,
+          "title": "Confirmation Evaluations",
+          "type": "integer"
+        },
+        "initial_fraction": {
+          "default": 0.25,
+          "description": "Fraction of search evaluations used by the initial design.",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Initial Fraction",
+          "type": "number"
+        },
+        "exploration_fraction": {
+          "default": 0.1,
+          "description": "Fraction of adaptive picks that are pure exploration.",
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Exploration Fraction",
+          "type": "number"
+        },
+        "shrink_evaluations": {
+          "default": 0,
+          "description": "Evaluations reserved for failure shrinking (subset of search).",
+          "minimum": 0,
+          "title": "Shrink Evaluations",
+          "type": "integer"
+        }
+      },
+      "title": "Budget",
+      "type": "object"
+    },
+    "ConfirmConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {
+          "default": 0.05,
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Alpha",
+          "type": "number"
+        },
+        "correction": {
+          "default": "holm",
+          "enum": [
+            "holm",
+            "bh",
+            "none"
+          ],
+          "title": "Correction",
+          "type": "string"
+        },
+        "n_boot": {
+          "default": 1000,
+          "minimum": 100,
+          "title": "N Boot",
+          "type": "integer"
+        },
+        "max_scenarios": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Scenarios"
+        },
+        "include_shrunk": {
+          "default": true,
+          "title": "Include Shrunk",
+          "type": "boolean"
+        }
+      },
+      "title": "ConfirmConfig",
+      "type": "object"
+    },
+    "DataConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "split": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplitConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "train": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "search": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "confirm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "groups": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groups"
+        },
+        "clusters": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column with cluster ids: bootstrap resamples whole clusters.",
+          "title": "Clusters"
+        },
+        "categorical": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Categorical"
+        },
+        "immutable": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Immutable"
+        }
+      },
+      "title": "DataConfig",
+      "type": "object"
+    },
+    "Gate": {
+      "additionalProperties": false,
+      "description": "A release gate: ``metric`` must stay on the good side of ``threshold``.\n\nThe margin is ``g = M - threshold`` for higher-is-better metrics and\n``g = threshold - M`` otherwise, so ``g < 0`` always means failure. With several gates\nthe combined margin is ``min_k g_k / scale_k`` \u2014 ``scale`` makes margins of different\nmetrics commensurable and must be chosen deliberately (default ``|threshold|``, or 1).",
+      "properties": {
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "threshold": {
+          "title": "Threshold",
+          "type": "number"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scale"
+        }
+      },
+      "required": [
+        "metric",
+        "threshold"
+      ],
+      "title": "Gate",
+      "type": "object"
+    },
+    "ModelConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "estimator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimator"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        },
+        "preprocess": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Preprocess",
+          "type": "array"
+        },
+        "pickle": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pickle"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "import": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Import"
+        },
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        }
+      },
+      "title": "ModelConfig",
+      "type": "object"
+    },
+    "SearchConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "default": "afbd",
+          "enum": [
+            "afbd",
+            "lse",
+            "sobol",
+            "random",
+            "grid"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "options": {
+          "additionalProperties": true,
+          "title": "Options",
+          "type": "object"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Searcher seed (default: the run seed). Varying it with a fixed run seed keeps the perturbation realisations fixed and varies only the search.",
+          "title": "Seed"
+        }
+      },
+      "title": "SearchConfig",
+      "type": "object"
+    },
+    "SourceConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "csv",
+            "npz",
+            "parquet",
+            "sklearn"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "features": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Features"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "SourceConfig",
+      "type": "object"
+    },
+    "SplitConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "train": {
+          "default": 0.4,
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Train",
+          "type": "number"
+        },
+        "search": {
+          "default": 0.3,
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "title": "Search",
+          "type": "number"
+        },
+        "confirm": {
+          "default": 0.3,
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Confirm",
+          "type": "number"
+        },
+        "seed": {
+          "default": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "stratify": {
+          "default": true,
+          "title": "Stratify",
+          "type": "boolean"
+        }
+      },
+      "title": "SplitConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Top-level YAML document.",
+  "properties": {
+    "task": {
+      "enum": [
+        "classification",
+        "regression"
+      ],
+      "title": "Task",
+      "type": "string"
+    },
+    "data": {
+      "$ref": "#/$defs/DataConfig"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "models": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/ModelConfig"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Models"
+    },
+    "gates": {
+      "items": {
+        "$ref": "#/$defs/Gate"
+      },
+      "title": "Gates",
+      "type": "array"
+    },
+    "metrics": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Metrics"
+    },
+    "scenarios": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Scenarios",
+      "type": "array"
+    },
+    "constraints": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Constraints",
+      "type": "array"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget"
+    },
+    "search": {
+      "$ref": "#/$defs/SearchConfig"
+    },
+    "confirm": {
+      "$ref": "#/$defs/ConfirmConfig"
+    },
+    "seed": {
+      "default": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "n_boot": {
+      "default": 200,
+      "title": "N Boot",
+      "type": "integer"
+    },
+    "sweep_points": {
+      "default": 5,
+      "title": "Sweep Points",
+      "type": "integer"
+    },
+    "envelope": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Envelope"
+    },
+    "min_subgroup_support": {
+      "default": 30,
+      "title": "Min Subgroup Support",
+      "type": "integer"
+    },
+    "level": {
+      "default": 0.95,
+      "exclusiveMaximum": 1,
+      "exclusiveMinimum": 0.5,
+      "title": "Level",
+      "type": "number"
+    },
+    "shrink_targets": {
+      "default": 3,
+      "minimum": 0,
+      "title": "Shrink Targets",
+      "type": "integer"
+    },
+    "block_size": {
+      "anyOf": [
+        {
+          "minimum": 2,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Block Size"
+    },
+    "track_memory": {
+      "default": false,
+      "title": "Track Memory",
+      "type": "boolean"
+    },
+    "surrogate": {
+      "default": "auto",
+      "enum": [
+        "auto",
+        "gp",
+        "forest"
+      ],
+      "title": "Surrogate",
+      "type": "string"
+    },
+    "cost_source": {
+      "default": "estimated",
+      "enum": [
+        "estimated",
+        "measured"
+      ],
+      "title": "Cost Source",
+      "type": "string"
+    },
+    "atlas_alpha": {
+      "default": 0.05,
+      "exclusiveMaximum": 0.5,
+      "exclusiveMinimum": 0,
+      "title": "Atlas Alpha",
+      "type": "number"
+    },
+    "output": {
+      "default": "robustera_runs/run",
+      "title": "Output",
+      "type": "string"
+    },
+    "reports": {
+      "items": {
+        "enum": [
+          "html",
+          "json",
+          "csv",
+          "tex",
+          "pdf"
+        ],
+        "type": "string"
+      },
+      "title": "Reports",
+      "type": "array"
+    }
+  },
+  "required": [
+    "task",
+    "data",
+    "gates",
+    "scenarios"
+  ],
+  "title": "RunConfig",
+  "type": "object"
+}
