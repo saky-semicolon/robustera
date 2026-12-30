@@ -310,7 +310,6 @@ def test_published_schema_is_current_and_validates(result):
 
 def test_published_config_schema_is_current_and_accepts_configs():
     """The committed config JSON Schema matches RunConfig and accepts real configs."""
-    import json
     from pathlib import Path
 
     import yaml
