@@ -502,6 +502,82 @@ class Quantize(Operator):
 
 
 @register_operator
+class Outliers(Operator):
+    """Replace a fraction of values with extreme ones: ``x + sign * magnitude * sd``,
+    where ``sd`` is each feature's reference standard deviation (the search split's, so
+    every split receives the same absolute displacement) and ``sign`` is a random +/-1.
+    Unlike ``gaussian_noise``, changed values are deliberately NOT clipped to the
+    declared feature range: going outside it is the point of this operator."""
+
+    name = "outliers"
+    cost_per_row = 0.01
+
+    class Config(Operator.Config):
+        features: list[str] | None = None
+
+    def params(self) -> list[ParamSpec]:
+        return [
+            ParamSpec(
+                name="rate",
+                low=0.0,
+                high=0.2,
+                identity=0.0,
+                description="Fraction of rows changed in each selected feature.",
+            ),
+            ParamSpec(
+                name="magnitude",
+                low=0.0,
+                high=10.0,
+                identity=0.0,
+                description="How far a changed value moves from the original, in units "
+                "of the feature's reference std (from the search split).",
+            ),
+        ]
+
+    def validate_schema(self, schema: TabularSchema | None, data: EvalData) -> None:
+        _resolve_features(self.config.features, data, schema, self.name, kinds=("numeric",))
+        if schema is None and self.config.features is None:
+            t = _table(data, self.name)
+            bad = [n for n in t.names if t[n].dtype.kind != "f"]
+            if bad:
+                raise InvalidScenarioError(
+                    f"outliers: non-numeric features {bad}; pass features= or a schema"
+                )
+
+    def apply(self, data, values, rng, schema):  # type: ignore[no-untyped-def]
+        table = _table(data, self.name)
+        feats = _resolve_features(self.config.features, data, schema, self.name, kinds=("numeric",))
+        rate = float(values["rate"])
+        magnitude = float(values["magnitude"])
+        if rate == 0.0 or magnitude == 0.0:
+            return data, OperatorResult(realised_severity=0.0)
+        # Drawn independently of both parameters (common random numbers): the mask at a
+        # smaller rate is nested inside the mask at a larger rate for the same seed.
+        u = rng.random((table.n_rows, len(feats)))
+        signs = rng.integers(0, 2, size=u.shape).astype(float) * 2.0 - 1.0
+        updates, moved = {}, []
+        for j, f in enumerate(feats):
+            col = table[f].astype(float)
+            sd = _reference_sd(f, col, schema)
+            ok = np.isfinite(col)
+            mask = (u[:, j] < rate) & ok
+            new = col.copy()
+            new[mask] = col[mask] + signs[mask, j] * magnitude * sd
+            moved.append(
+                float(np.mean(np.abs(new[ok] - col[ok])) / (sd or 1.0)) if ok.any() else 0.0
+            )
+            updates[f] = new
+        res = OperatorResult(realised_severity=float(np.mean(moved)) if moved else 0.0)
+        return EvalData(
+            X=table.with_columns(updates),
+            y=data.y,
+            groups=data.groups,
+            clusters=data.clusters,
+            name=data.name,
+        ), res
+
+
+@register_operator
 class AffineShift(Operator):
     """Covariate drift: ``x -> x * (1 + scale) + shift * std`` (unit/calibration drift)."""
 

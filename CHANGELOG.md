@@ -10,6 +10,8 @@ All notable changes are documented here. The format follows
 - `quantize` tabular perturbation operator (rounds numeric features to multiples of
   `step * sd` with `step` in `[0, 2]`, where `sd` is each feature's reference standard
   deviation).
+- `outliers` tabular perturbation operator (replaces a fraction of values with
+  `x + sign * magnitude * sd`, deliberately unclipped, so values leave the declared range).
 - `salt_pepper` image perturbation operator (impulse noise with `rate` in `[0, 0.5]`, using common random numbers).
 - `robustera --version` (and `-V`) prints the installed version, like `robustera version`.
 - `robustera operators` takes `--format` (`-f`), like the other commands: `--format json`

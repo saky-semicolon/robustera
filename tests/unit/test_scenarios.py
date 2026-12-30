@@ -58,6 +58,7 @@ def test_all_builtin_operators_registered():
         "group_dropout",
         "gaussian_noise",
         "quantize",
+        "outliers",
         "affine_shift",
         "category_shift",
         "subgroup_reweight",
@@ -283,6 +284,109 @@ def test_quantize_rejects_categorical_and_immutable(tab):
         run("quantize", {"step": 0.5}, d, s, config={"features": ["c"]})
     with pytest.raises(InvalidScenarioError, match="immutable"):
         run("quantize", {"step": 0.5}, d, s, config={"features": ["id"]})
+
+
+def test_outliers_identity_selection_and_rate():
+    rng = np.random.default_rng(0)
+    a = rng.normal(size=400)
+    b = np.linspace(-5.0, 5.0, 400)
+    X = np.column_stack([a, b])
+    d = EvalData.build(X, (a > 0).astype(int), feature_names=["a", "b"])
+    s = TabularSchema.infer(d.X)
+
+    # Identity when rate == 0 or magnitude == 0.
+    out_r0, ev_r0 = run(
+        "outliers", {"rate": 0.0, "magnitude": 5.0}, d, s, config={"features": ["a"]}
+    )
+    assert out_r0 is d and ev_r0[0]["realised_severity"] == 0.0
+    out_m0, ev_m0 = run(
+        "outliers", {"rate": 0.2, "magnitude": 0.0}, d, s, config={"features": ["a"]}
+    )
+    assert out_m0 is d and ev_m0[0]["realised_severity"] == 0.0
+
+    # Only selected features change; the input is not mutated.
+    orig_a, orig_b = a.copy(), b.copy()
+    out, ev = run("outliers", {"rate": 0.1, "magnitude": 5.0}, d, s, config={"features": ["a"]})
+    np.testing.assert_array_equal(d.X["a"], orig_a)
+    np.testing.assert_array_equal(d.X["b"], orig_b)
+    np.testing.assert_array_equal(out.X["b"], orig_b)
+
+    # About rate * n rows change, each by exactly magnitude * sd (sign aside).
+    changed = out.X["a"] != orig_a
+    assert abs(changed.mean() - 0.1) < 0.04
+    sd_a = s["a"].scale
+    np.testing.assert_allclose(np.abs(out.X["a"][changed] - orig_a[changed]), 5.0 * sd_a)
+    # Deliberately unclipped: changed values leave the declared range.
+    assert out.X["a"].max() > s["a"].upper or out.X["a"].min() < s["a"].lower
+    assert ev[0]["realised_severity"] == pytest.approx(changed.mean() * 5.0)
+
+    # Same seed gives the same output; masks are nested across rates (common random numbers).
+    out_again, _ = run(
+        "outliers", {"rate": 0.1, "magnitude": 5.0}, d, s, config={"features": ["a"]}
+    )
+    np.testing.assert_array_equal(out_again.X["a"], out.X["a"])
+    out_big, _ = run("outliers", {"rate": 0.2, "magnitude": 5.0}, d, s, config={"features": ["a"]})
+    changed_big = out_big.X["a"] != orig_a
+    assert np.all(changed_big[changed])
+
+
+def test_outliers_missing_validation_and_space():
+    const = np.full(50, 5.0)
+    with_nan = np.array([0.0, np.nan, 1.0, 2.0, np.nan, *range(3, 48)], dtype=float)
+    all_nan = np.full(50, np.nan)
+    X = np.column_stack([const, with_nan, all_nan])
+    d = EvalData.build(X, np.zeros(50, dtype=int), feature_names=["const", "with_nan", "all_nan"])
+    s = TabularSchema.infer(d.X)
+
+    # Constant feature falls back to reference sd=1.0; values stay finite.
+    out_c, _ev_c = run(
+        "outliers", {"rate": 0.2, "magnitude": 3.0}, d, s, config={"features": ["const"]}
+    )
+    assert np.all(np.isfinite(out_c.X["const"]))
+    assert set(np.unique(out_c.X["const"])) <= {2.0, 5.0, 8.0}
+
+    # Missing values are preserved and excluded from realised_severity.
+    out_n, ev_n = run(
+        "outliers", {"rate": 0.2, "magnitude": 3.0}, d, s, config={"features": ["with_nan"]}
+    )
+    assert np.array_equal(np.isnan(out_n.X["with_nan"]), np.isnan(with_nan))
+    assert np.isfinite(ev_n[0]["realised_severity"]) and ev_n[0]["realised_severity"] >= 0.0
+
+    # All-NaN feature yields realised_severity 0.0 and remains all NaN.
+    out_a, ev_a = run(
+        "outliers", {"rate": 0.2, "magnitude": 3.0}, d, s, config={"features": ["all_nan"]}
+    )
+    assert np.isnan(out_a.X["all_nan"]).all()
+    assert ev_a[0]["realised_severity"] == 0.0
+
+    # Parameter validation and ScenarioSpace config usage.
+    with pytest.raises(InvalidScenarioError, match="outside"):
+        run("outliers", {"rate": 0.3, "magnitude": 1.0}, d, s, config={"features": ["const"]})
+    with pytest.raises(InvalidScenarioError, match="outside"):
+        run("outliers", {"rate": 0.1, "magnitude": 10.5}, d, s, config={"features": ["const"]})
+    with pytest.raises(InvalidScenarioError, match="outside"):
+        run("outliers", {"rate": -0.1, "magnitude": 1.0}, d, s, config={"features": ["const"]})
+    with pytest.raises(InvalidScenarioError, match="unknown parameters"):
+        run("outliers", {"scale": 0.5}, d, s, config={"features": ["const"]})
+    with pytest.raises(InvalidScenarioError, match="invalid config"):
+        make_operator("outliers", {"bogus": 1})
+
+    sp = ScenarioSpace(
+        [{"operator": "outliers", "params": {"rate": [0.0, 0.2], "magnitude": [0.0, 10.0]}}]
+    )
+    assert sp.names == ["outliers.rate", "outliers.magnitude"]
+    spec = sp.to_scenario({"outliers.rate": 0.1, "outliers.magnitude": 2.0}, seed=0)
+    _out_sp, ev_sp = apply_scenario(spec, d, s)
+    assert ev_sp[0]["operator"] == "outliers"
+
+
+@requires_pandas
+def test_outliers_rejects_categorical_and_immutable(tab):
+    d, s = tab
+    with pytest.raises(InvalidScenarioError, match="categorical"):
+        run("outliers", {"rate": 0.1, "magnitude": 1.0}, d, s, config={"features": ["c"]})
+    with pytest.raises(InvalidScenarioError, match="immutable"):
+        run("outliers", {"rate": 0.1, "magnitude": 1.0}, d, s, config={"features": ["id"]})
 
 
 @requires_pandas
