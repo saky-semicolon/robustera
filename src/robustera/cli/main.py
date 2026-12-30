@@ -623,7 +623,9 @@ def version() -> None:
 
 def main() -> None:  # entry point
     try:
-        app()
+        # Fixed prog_name so ``python -m robustera`` (see robustera.__main__) reports
+        # itself as ``robustera``, not ``__main__.py``.
+        app(prog_name="robustera")
     except SystemExit as e:  # typer raises SystemExit with our code
         sys.exit(e.code)
 

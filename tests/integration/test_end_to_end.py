@@ -278,6 +278,20 @@ def test_callable_model_and_unlabelled_run(small_clf):
     del st
 
 
+def _norm_schema(node):
+    """pydantic < 2.11 leaves out ``additionalProperties: true`` on open objects; that is
+    JSON Schema's default, so both spellings describe the same schema."""
+    if isinstance(node, dict):
+        return {
+            k: _norm_schema(v)
+            for k, v in node.items()
+            if not (k == "additionalProperties" and v is True)
+        }
+    if isinstance(node, list):
+        return [_norm_schema(v) for v in node]
+    return node
+
+
 def test_published_schema_is_current_and_validates(result):
     """The committed JSON Schema matches the code and accepts a real report."""
     import json
@@ -289,20 +303,7 @@ def test_published_schema_is_current_and_validates(result):
     path = Path(__file__).resolve().parents[2] / "docs" / "schema" / "report.schema.json"
     committed = json.loads(path.read_text(encoding="utf-8"))
 
-    def norm(node):
-        # pydantic < 2.11 leaves out `additionalProperties: true` on open objects; that is
-        # JSON Schema's default, so both spellings describe the same schema
-        if isinstance(node, dict):
-            return {
-                k: norm(v)
-                for k, v in node.items()
-                if not (k == "additionalProperties" and v is True)
-            }
-        if isinstance(node, list):
-            return [norm(v) for v in node]
-        return node
-
-    assert norm(committed) == norm(json.loads(json.dumps(json_schema()))), (
+    assert _norm_schema(committed) == _norm_schema(json.loads(json.dumps(json_schema()))), (
         "regenerate docs/schema/report.schema.json"
     )
     jsonschema.validate(json.loads(result.to_json()), committed)
@@ -323,7 +324,7 @@ def test_published_config_schema_is_current_and_accepts_configs():
     committed = json.loads(
         (root / "docs" / "schema" / "config.schema.json").read_text(encoding="utf-8")
     )
-    assert committed == RunConfig.model_json_schema(), (
+    assert _norm_schema(committed) == _norm_schema(RunConfig.model_json_schema()), (
         "regenerate docs/schema/config.schema.json with: robustera schema --config"
     )
 

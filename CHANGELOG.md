@@ -7,6 +7,8 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `python -m robustera` runs the CLI, like the `robustera` console script, for when the
+  virtual environment's `bin` folder is not on `PATH`.
 - `robustera schema --config` prints the JSON Schema of `robustera.yaml` (also committed
   as `docs/schema/config.schema.json`), so editors can autocomplete config keys and flag
   typos before a run starts.
