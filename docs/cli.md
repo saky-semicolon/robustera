@@ -114,6 +114,26 @@ Prints the JSON Schema of `report.json`.
 
 Prints the installed version. `robustera --version` (or `-V`) does the same.
 
+### `robustera completion SHELL`
+
+Prints the shell Tab-completion script for `bash`, `zsh`, `fish` or `powershell`.
+
+```bash
+# bash (~/.bashrc)
+eval "$(robustera completion bash)"
+
+# zsh (~/.zshrc)
+eval "$(robustera completion zsh)"
+
+# fish (~/.config/fish/config.fish)
+robustera completion fish | source
+```
+
+```powershell
+# PowerShell ($PROFILE)
+robustera completion powershell | Out-String | Invoke-Expression
+```
+
 ## Environment variables
 
 | Variable | Effect |
