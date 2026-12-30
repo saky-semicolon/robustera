@@ -3,6 +3,7 @@ import pickle
 import shutil
 
 import numpy as np
+import pytest
 from typer.testing import CliRunner
 
 from robustera.cli.main import app
@@ -401,3 +402,18 @@ def test_replay_detects_edited_sibling_copies(tmp_path):
         assert r.exit_code == 1, (name, r.output)
         descs = [m["description"] for m in json.loads(r.stdout)["mismatches"]]
         assert any(name in d for d in descs), descs
+
+
+@pytest.mark.parametrize("shell", ["bash", "zsh", "fish", "powershell"])
+def test_completion_supported_shells(shell):
+    r = runner.invoke(app, ["completion", shell])
+    assert r.exit_code == 0, r.output
+    assert r.stdout.strip()
+    assert "robustera" in r.stdout
+
+
+def test_completion_rejects_unknown_shell():
+    r = runner.invoke(app, ["completion", "tcsh"])
+    assert r.exit_code == 2
+    for shell in ("bash", "zsh", "fish", "powershell"):
+        assert shell in r.output

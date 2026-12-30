@@ -610,6 +610,28 @@ def version() -> None:
     typer.echo(__version__)
 
 
+_COMPLETION_SHELLS = ("bash", "zsh", "fish", "powershell")
+
+
+@app.command(rich_help_panel="More")
+def completion(
+    shell: str = typer.Argument(..., help="Shell name: bash, zsh, fish or powershell."),
+) -> None:
+    """Print the shell completion script for bash, zsh, fish or powershell."""
+    from typer.completion import get_completion_script
+
+    shell_name = shell.strip().lower()
+    if shell_name not in _COMPLETION_SHELLS:
+        _err(f"unsupported shell {shell!r}; choose from: {', '.join(_COMPLETION_SHELLS)}")
+        raise typer.Exit(EXIT_INVALID)
+    script = get_completion_script(
+        prog_name="robustera",
+        complete_var="_ROBUSTERA_COMPLETE",
+        shell=shell_name,
+    )
+    typer.echo(script)
+
+
 def main() -> None:  # entry point
     try:
         app()

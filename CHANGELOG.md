@@ -27,6 +27,8 @@ All notable changes are documented here. The format follows
 - A CI job runs the test suite with every dependency at its lowest allowed version.
 - A test runs every script in `examples/` (marked `slow`), so a new example is checked
   without being added to the CI workflow by name.
+- `robustera completion SHELL` prints the Tab-completion script for `bash`, `zsh`, `fish` or `powershell`.
+
 
 ### Fixed
 - The minimum Typer version is now 0.16. With Typer 0.9 to 0.15, which 0.1.0 allowed,
