@@ -6,7 +6,7 @@ Used for PDF (and Matplotlib-SVG) export; HTML reports use the dependency-free S
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -18,7 +18,7 @@ CRITICAL = "#dc3c3d"
 INK2 = "#666666"
 
 
-def _plt():  # type: ignore[no-untyped-def]
+def _plt() -> Any:
     try:
         import matplotlib
 

@@ -139,7 +139,7 @@ class ForestSurrogate(Surrogate):
         self.scale_ = 1.0
         self._model = None
 
-    def _make(self):  # type: ignore[no-untyped-def]
+    def _make(self) -> Any:
         from sklearn.ensemble import ExtraTreesRegressor
 
         return ExtraTreesRegressor(
@@ -152,7 +152,7 @@ class ForestSurrogate(Surrogate):
         )
 
     @staticmethod
-    def _spread(model, U: np.ndarray) -> tuple[np.ndarray, np.ndarray]:  # type: ignore[no-untyped-def]
+    def _spread(model: Any, U: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         preds = np.stack([t.predict(U) for t in model.estimators_])
         return preds.mean(axis=0), preds.std(axis=0)
 

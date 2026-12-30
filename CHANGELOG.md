@@ -28,6 +28,11 @@ All notable changes are documented here. The format follows
 - A test runs every script in `examples/` (marked `slow`), so a new example is checked
   without being added to the CI workflow by name.
 
+### Changed
+- Internal: every built-in operator's `apply` (and the image operators' `validate_schema`
+  and `cost`) is now fully typed with the `Operator.apply` signature; the
+  `no-untyped-def` ignores are gone. Typing only — no behaviour change.
+
 ### Fixed
 - The minimum Typer version is now 0.16. With Typer 0.9 to 0.15, which 0.1.0 allowed,
   the command line crashed with current Click releases, for example on `robustera --help`.

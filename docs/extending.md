@@ -4,7 +4,9 @@
 
 Subclass `robustera.Operator`, declare the searched parameters with `ParamSpec`, and
 register the class with `@register_operator`. A complete, runnable example is
-`examples/custom_operator.py` in the repository, a "stuck sensor" operator.
+`examples/custom_operator.py` in the repository, a "stuck sensor" operator. Annotate
+`apply` with the `Operator.apply` signature (`EvalData`, `dict[str, Any]`,
+`np.random.Generator`, `TabularSchema | None`) so new operators start typed.
 
 Rules an operator must follow, since search, caching and replay depend on them:
 
