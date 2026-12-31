@@ -480,13 +480,21 @@ class Quantize(Operator):
         step = values["step"]
         if step == 0.0:
             return data, OperatorResult(realised_severity=0.0)
+        fmax = float(np.finfo(float).max)
         updates, moved = {}, []
         for f in feats:
             col = table[f].astype(float)
             sd = _reference_sd(f, col, schema)
             width = step * sd
-            new = np.round(col / width) * width
             ok = np.isfinite(col)
+            new = col.copy()
+            if width > 0.0:
+                # Guard against col / width overflowing float64 for tiny subnormal widths;
+                # values beyond 0.5 * fmax * width are already exact at float64 precision.
+                limit = 0.5 * fmax * width if width < 1.0 else fmax
+                safe = ok & (np.abs(col) <= limit)
+                if safe.any():
+                    new[safe] = np.round(col[safe] / width) * width
             moved.append(
                 float(np.mean(np.abs(new[ok] - col[ok])) / (sd or 1.0)) if ok.any() else 0.0
             )
