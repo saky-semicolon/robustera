@@ -114,7 +114,8 @@ for r in rows[:6]:
     "03_vision_torch.ipynb": [
         md(
             "# 3 · Image model (PyTorch)\n\nA small CNN on 8×8 digits, stressed by blur and "
-            "sensor noise. Requires `pip install robustera[torch]`."
+            "sensor noise. Requires `pip install robustera[torch]`. The adapter defaults to CPU. "
+            'Pass `device="auto"` to `TorchAdapter` to prefer CUDA, then Apple MPS, then CPU.'
         ),
         code("""import numpy as np
 import torch

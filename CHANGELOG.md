@@ -7,6 +7,8 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `TorchAdapter(device="auto")` selects CUDA, Apple MPS, or CPU in that order.
+  CPU remains the default. Explicit MPS requests now raise `AdapterError` if unavailable.
 - `python -m robustera` runs the CLI, like the `robustera` console script, for when the
   virtual environment's `bin` folder is not on `PATH`.
 - `quantize` tabular perturbation operator (rounds numeric features to multiples of

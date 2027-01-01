@@ -27,6 +27,12 @@ def _require_torch() -> Any:
 
 
 class TorchAdapter(BaseAdapter):
+    """Run a PyTorch module on CPU by default.
+
+    Set ``device="auto"`` to prefer CUDA, then Apple MPS, then CPU.
+    Explicit CUDA or MPS requests raise ``AdapterError`` if unavailable.
+    """
+
     def __init__(
         self,
         module: Any,
@@ -42,9 +48,18 @@ class TorchAdapter(BaseAdapter):
         torch = _require_torch()
         if not isinstance(module, torch.nn.Module):
             raise AdapterError("module must be a torch.nn.Module")
+        if device == "auto":
+            if torch.cuda.is_available():
+                device = "cuda"
+            elif torch.backends.mps.is_available():
+                device = "mps"
+            else:
+                device = "cpu"
         dev = torch.device(device)
         if dev.type == "cuda" and not torch.cuda.is_available():
             raise AdapterError("device='cuda' requested but CUDA is not available")
+        if dev.type == "mps" and not torch.backends.mps.is_available():
+            raise AdapterError("device='mps' requested but MPS is not available")
         self.torch = torch
         self.module = module.to(dev).eval()
         self.device = dev

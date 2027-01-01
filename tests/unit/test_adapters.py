@@ -116,3 +116,32 @@ def test_torch_adapter():
         TorchAdapter(net, classes=None)
     with pytest.raises(AdapterError):
         TorchAdapter(object(), classes=[0])
+
+
+@pytest.mark.torch
+@pytest.mark.parametrize(
+    ("cuda", "mps", "expected"),
+    [(True, True, "cuda"), (True, False, "cuda"), (False, True, "mps"), (False, False, "cpu")],
+)
+def test_torch_auto_device(monkeypatch, cuda, mps, expected):
+    torch = pytest.importorskip("torch")
+    from robustera.adapters.torch import TorchAdapter
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: cuda)
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: mps)
+    # Identity has no parameters or buffers, so moving it needs no accelerator.
+    net = torch.nn.Identity()
+    assert TorchAdapter(net, task="regression").capabilities.device == "cpu"
+    adapter = TorchAdapter(net, task="regression", device="auto")
+    assert adapter.device == torch.device(expected)
+    assert adapter.capabilities.device == expected
+
+
+@pytest.mark.torch
+def test_torch_unavailable_mps(monkeypatch):
+    torch = pytest.importorskip("torch")
+    from robustera.adapters.torch import TorchAdapter
+
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
+    with pytest.raises(AdapterError, match="MPS is not available"):
+        TorchAdapter(torch.nn.Identity(), task="regression", device="mps")
