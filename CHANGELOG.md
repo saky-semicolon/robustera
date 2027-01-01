@@ -29,6 +29,7 @@ All notable changes are documented here. The format follows
 - A CI job runs the test suite with every dependency at its lowest allowed version.
 - A test runs every script in `examples/` (marked `slow`), so a new example is checked
   without being added to the CI workflow by name.
+- Added binary classification metrics `precision_binary`, `recall_binary`, and `specificity` (`zero_division=0`, raising `MetricUnavailable` for multiclass inputs).
 
 ### Fixed
 - The minimum Typer version is now 0.16. With Typer 0.9 to 0.15, which 0.1.0 allowed,
