@@ -104,6 +104,19 @@ def _f1(avg: Literal["macro", "weighted", "binary"]) -> Callable[[MetricContext]
     return fn
 
 
+def _binary(
+    name: str, fn: Callable[[np.ndarray, np.ndarray, object], float], *, neg: bool = False
+) -> Callable[[MetricContext], float]:
+    def wrapped(ctx: MetricContext) -> float:
+        cls = _cls(ctx)
+        if len(cls) != 2:
+            raise MetricUnavailable(f"{name} requires exactly two classes")
+        label = cls[0] if neg else cls[-1]
+        return fn(_y(ctx), ctx.y_pred, label)
+
+    return wrapped
+
+
 def _regr(fn: Callable[[np.ndarray, np.ndarray], float]) -> Callable[[MetricContext], float]:
     return lambda ctx: fn(_y(ctx).astype(float), ctx.y_pred.astype(float))
 
@@ -180,6 +193,33 @@ _BUILTIN = [
         worst=0.0,
         best=1.0,
         description="Unweighted mean per-class recall; classes absent from true labels score 0.",
+    ),
+    MetricDef(
+        "precision_binary",
+        "classification",
+        "higher",
+        _binary("precision_binary", F.precision_binary),
+        worst=0.0,
+        best=1.0,
+        description="Precision of the positive class classes_[-1]; 0 when none are predicted.",
+    ),
+    MetricDef(
+        "recall_binary",
+        "classification",
+        "higher",
+        _binary("recall_binary", F.recall_binary),
+        worst=0.0,
+        best=1.0,
+        description="Recall (sensitivity) of the positive class classes_[-1]; 0 when absent.",
+    ),
+    MetricDef(
+        "specificity",
+        "classification",
+        "higher",
+        _binary("specificity", F.specificity, neg=True),
+        worst=0.0,
+        best=1.0,
+        description="Recall of the negative class classes_[0], TN / (TN + FP); 0 when absent.",
     ),
     MetricDef(
         "auroc",

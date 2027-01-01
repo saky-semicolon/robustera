@@ -105,6 +105,22 @@ def precision_recall_macro(y: np.ndarray, yp: np.ndarray) -> tuple[float, float]
         r = np.where(true > 0, tp / true, 0.0)
     return float(np.mean(p)), float(np.mean(r))
 
+def precision_binary(y: np.ndarray, yp: np.ndarray, pos_label: object) -> float:
+    """Binary precision with scikit-learn's ``zero_division=0`` convention."""
+    tp, pred, _ = confusion_counts(y, yp, np.array([pos_label]))
+    return float(tp[0] / pred[0]) if pred[0] > 0 else 0.0
+
+
+def recall_binary(y: np.ndarray, yp: np.ndarray, pos_label: object) -> float:
+    """Binary recall (sensitivity) with scikit-learn's ``zero_division=0`` convention."""
+    tp, _, true = confusion_counts(y, yp, np.array([pos_label]))
+    return float(tp[0] / true[0]) if true[0] > 0 else 0.0
+
+
+def specificity(y: np.ndarray, yp: np.ndarray, neg_label: object) -> float:
+    """Binary specificity (recall of the negative class), ``zero_division=0``."""
+    return recall_binary(y, yp, neg_label)
+
 
 # ---------------------------------------------------------------- score metrics
 def binary_auroc(y01: np.ndarray, score: np.ndarray) -> float:
