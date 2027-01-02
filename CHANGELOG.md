@@ -7,6 +7,8 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `examples/regression.py`, a regression example with an RMSE gate, operating envelope
+  and holdout confirmation, using scikit-learn's bundled diabetes dataset.
 - `python -m robustera` runs the CLI, like the `robustera` console script, for when the
   virtual environment's `bin` folder is not on `PATH`.
 - `quantize` tabular perturbation operator (rounds numeric features to multiples of
