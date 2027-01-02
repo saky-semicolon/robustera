@@ -2,6 +2,7 @@
 
 from robustera.scenarios import image as _image  # noqa: F401  (registers operators)
 from robustera.scenarios import tabular as _tabular  # noqa: F401
+from robustera.scenarios import text as _text  # noqa: F401
 from robustera.scenarios.base import (
     OPERATORS,
     LabelPolicy,

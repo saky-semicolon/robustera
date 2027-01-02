@@ -15,7 +15,7 @@ from typing import Any
 
 from robustera.adapters import BaseAdapter, wrap_model
 from robustera.core.budget import Budget
-from robustera.core.data import EvalData, ImageArray, Table, TabularSchema
+from robustera.core.data import EvalData, ImageArray, Table, TabularSchema, TextArray
 from robustera.core.errors import InvalidRunSpecError
 from robustera.core.evaluator import Gate
 from robustera.core.result import RunResult
@@ -28,12 +28,17 @@ def default_space(data: EvalData, schema: TabularSchema | None) -> list[dict[str
 
     Tabular: MCAR missingness on all mutable features (rate 0–0.6) composed with Gaussian
     noise on numeric features (0–1.5 std). Images: Gaussian blur (σ 0–3 px) and sensor
-    noise (σ 0–0.3).
+    noise (σ 0–0.3). Texts: typos in up to 20% of letters and dropout of up to 30% of words.
     """
     if isinstance(data.X, ImageArray):
         return [
             {"operator": "gaussian_blur", "params": {"sigma": [0.0, 3.0]}},
             {"operator": "sensor_noise", "params": {"sigma": [0.0, 0.3]}},
+        ]
+    if isinstance(data.X, TextArray):
+        return [
+            {"operator": "char_typos", "params": {"rate": [0.0, 0.2]}},
+            {"operator": "word_dropout", "params": {"rate": [0.0, 0.3]}},
         ]
     assert schema is not None
     steps: list[dict[str, Any]] = [

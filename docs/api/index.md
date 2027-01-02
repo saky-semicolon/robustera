@@ -32,6 +32,8 @@
 
 ::: robustera.core.data.EvalData
 
+::: robustera.core.data.TextArray
+
 ::: robustera.adapters.wrap_model
 
 ::: robustera.adapters.function.CallableAdapter

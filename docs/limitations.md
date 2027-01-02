@@ -6,7 +6,7 @@ Stated plainly so that results are not over-read.
   no failure has not *proved* robustness; it reports what it observed, what the surrogate
   predicts (an interpolation) and what is unknown.
 * **Synthetic perturbations are proxies.** Operators model plausible corruptions
-  (missingness mechanisms, noise, drift, resampling, image corruptions). Whether they match
+  (missingness mechanisms, noise, drift, resampling, image corruptions, typos). Whether they match
   your production shifts is a domain question. `shifts=` lets you evaluate real shifted
   datasets next to the synthetic ones.
 * **Confirmation controls one family.** Holm or BH correct within the locked confirmation
@@ -62,5 +62,7 @@ Stated plainly so that results are not over-read.
 * **Time budgets break reproducibility.** `max_seconds` and `cost_source="measured"` make
   trajectories depend on machine speed; replay still verifies every recorded evaluation,
   but a fresh run may differ.
-* **Not implemented yet:** text and time-series operators, distributed execution and a
-  web dashboard. See the [Roadmap](roadmap.md).
+* **Text operators assume that labels survive.** `word_dropout` can remove the one word that
+  decides a label, such as "not" in a sentiment dataset. Keep its range small for such data.
+* **Not implemented yet:** text inputs in config files, time-series operators, distributed
+  execution and a web dashboard. See the [Roadmap](roadmap.md).

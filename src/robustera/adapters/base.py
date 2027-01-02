@@ -15,7 +15,7 @@ from typing import Any, Literal, Protocol, runtime_checkable
 
 import numpy as np
 
-from robustera.core.data import ImageArray, Table
+from robustera.core.data import ModelInput
 from robustera.core.errors import AdapterError
 
 Task = Literal["classification", "regression"]
@@ -27,7 +27,7 @@ class Capabilities:
     predict_proba: bool
     batching: bool = True
     device: str = "cpu"
-    modality: Literal["tabular", "image", "any"] = "any"
+    modality: Literal["tabular", "image", "text", "any"] = "any"
 
 
 @dataclass
@@ -118,7 +118,7 @@ class BaseAdapter:
         return np.clip(arr, 0.0, 1.0)
 
     # ---------------------------------------------------------------- batching
-    def run(self, X: Table | ImageArray, want_proba: bool = True) -> Predictions:
+    def run(self, X: ModelInput, want_proba: bool = True) -> Predictions:
         """Predict on every row of ``X`` in batches, validating outputs."""
         n = X.n_rows
         bs = self.batch_size or n

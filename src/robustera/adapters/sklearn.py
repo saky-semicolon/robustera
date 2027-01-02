@@ -76,7 +76,8 @@ class SklearnAdapter(BaseAdapter):
             self.classes_ = np.asarray(classes)
         else:
             self.classes_ = None
-        self.capabilities = Capabilities(task=task, predict_proba=has_proba, modality="tabular")
+        # "any": a pipeline may start with a vectorizer and take texts
+        self.capabilities = Capabilities(task=task, predict_proba=has_proba, modality="any")
         self.batch_size = batch_size
         self.label_mode = label_mode
 

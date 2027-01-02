@@ -32,7 +32,7 @@ what the CLI prints, rather than editing the SVGs.
 | Path | Contents |
 |---|---|
 | `src/robustera/core` | Runner, evaluator, envelope, replay, comparison, run spec |
-| `src/robustera/scenarios` | Perturbation operators (tabular, image) and scenario spaces |
+| `src/robustera/scenarios` | Perturbation operators (tabular, image, text) and scenario spaces |
 | `src/robustera/search` | Searchers, surrogates and failure shrinking |
 | `src/robustera/stats` | Bootstrap, paired tests, multiplicity correction |
 | `src/robustera/metrics` | Metrics and subgroup metrics |

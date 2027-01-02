@@ -1,4 +1,4 @@
-"""Framework-neutral tabular data containers and schemas.
+"""Framework-neutral data containers and tabular schemas.
 
 Robustera never mutates user data. Inputs (NumPy arrays or pandas DataFrames) are
 converted into a :class:`Table`, a column-oriented copy that scenario operators
@@ -209,7 +209,10 @@ class Table:
             )
         arr = np.asarray(X)
         if arr.ndim != 2:
-            raise InvalidRunSpecError(f"tabular input must be 2-D, got shape {arr.shape}")
+            hint = ""
+            if arr.ndim == 1 and arr.size and all(isinstance(v, str) for v in arr.tolist()):
+                hint = "; wrap texts in robustera.TextArray"
+            raise InvalidRunSpecError(f"tabular input must be 2-D, got shape {arr.shape}{hint}")
         names = (
             list(feature_names)
             if feature_names is not None
@@ -402,7 +405,56 @@ class ImageArray:
         return h.hexdigest()
 
 
-ModelInput = Table | ImageArray
+@dataclass
+class TextArray:
+    """A batch of texts, one string per row.
+
+    Accepts any sequence of strings, such as a list, a NumPy array or a pandas Series. Models
+    receive a list of strings, which scikit-learn text pipelines accept.
+    """
+
+    texts: list[str]
+
+    def __post_init__(self) -> None:
+        if isinstance(self.texts, str):
+            raise InvalidRunSpecError("texts must be a sequence of strings, got one string")
+        texts = list(self.texts)
+        for i, t in enumerate(texts):
+            if not isinstance(t, str):
+                raise InvalidRunSpecError(f"texts must be strings, got {t!r} in row {i}")
+        self.texts = [str(t) for t in texts]  # NumPy strings become plain ones
+
+    @property
+    def n_rows(self) -> int:
+        return len(self.texts)
+
+    def __len__(self) -> int:
+        return self.n_rows
+
+    def copy(self) -> TextArray:
+        return TextArray(self.texts)
+
+    def take(self, idx: np.ndarray) -> TextArray:
+        return TextArray([self.texts[i] for i in np.asarray(idx).tolist()])
+
+    def to_model_input(self, start: int | None = None, stop: int | None = None) -> list[str]:
+        return self.texts[start:stop]
+
+    def fingerprint(self) -> str:
+        h = hashlib.sha256(b"text")
+        for t in self.texts:
+            raw = _encode(t)
+            h.update(len(raw).to_bytes(8, "little"))  # so that ["ab"] differs from ["a", "b"]
+            h.update(raw)
+        return h.hexdigest()
+
+
+def _encode(text: str) -> bytes:
+    # surrogatepass: scraped text may contain lone surrogates, which plain UTF-8 rejects
+    return text.encode("utf-8", "surrogatepass")
+
+
+ModelInput = Table | ImageArray | TextArray
 
 
 @dataclass
@@ -412,7 +464,7 @@ class EvalData:
     Parameters
     ----------
     X:
-        Model input as a :class:`Table`.
+        Model input as a :class:`Table`, :class:`ImageArray` or :class:`TextArray`.
     y:
         Labels; ``None`` for unlabelled runs (diagnostics only, no accuracy-type metrics).
     groups:
@@ -424,7 +476,7 @@ class EvalData:
         Human-readable split name (``"search"``, ``"confirm"``...).
     """
 
-    X: Table | ImageArray
+    X: ModelInput
     y: np.ndarray | None = None
     groups: dict[str, np.ndarray] = field(default_factory=dict)
     clusters: np.ndarray | None = None
@@ -480,10 +532,11 @@ class EvalData:
     ) -> EvalData:
         """Build from user inputs. ``groups`` may name columns of ``X`` (tabular only).
 
-        3-D/4-D arrays are treated as images; everything else as a table.
+        3-D/4-D arrays are treated as images and a :class:`TextArray` as texts; everything
+        else as a table.
         """
-        table: Table | ImageArray
-        if isinstance(X, ImageArray):
+        table: ModelInput
+        if isinstance(X, (ImageArray, TextArray)):
             table = X
         elif (
             not _is_dataframe(X)
@@ -514,6 +567,8 @@ def row_hashes(X: ModelInput) -> np.ndarray:
     if isinstance(X, ImageArray):
         flat = np.ascontiguousarray(X.images.reshape(len(X.images), -1))
         return np.array([hashlib.blake2b(r.tobytes(), digest_size=8).hexdigest() for r in flat])
+    if isinstance(X, TextArray):
+        return np.array([hashlib.blake2b(_encode(t), digest_size=8).hexdigest() for t in X.texts])
     n = X.n_rows
     hs = [hashlib.blake2b(digest_size=8) for _ in range(n)]
     for name in X.names:

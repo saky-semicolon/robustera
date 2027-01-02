@@ -27,7 +27,7 @@ help set the order.
 
 ## Ideas, not yet scoped
 
-- Text and time-series perturbation operators.
+- Time-series perturbation operators, and text inputs in config files.
 - Distributed execution of evaluations.
 - A web dashboard for browsing many runs.
 

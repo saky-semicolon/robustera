@@ -7,6 +7,10 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Text models can be stress-tested: wrap the texts in the new `TextArray`. The `char_typos`
+  operator swaps, deletes or inserts letters (`rate` in `[0, 0.5]`) and `word_dropout` removes
+  words (`rate` in `[0, 1]`, always keeping one word per text). Both use common random numbers.
+  Config files do not support text inputs yet.
 - `python -m robustera` runs the CLI, like the `robustera` console script, for when the
   virtual environment's `bin` folder is not on `PATH`.
 - `quantize` tabular perturbation operator (rounds numeric features to multiples of

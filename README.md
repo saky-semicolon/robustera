@@ -170,6 +170,7 @@ the outcome, and the reason says so. Details: [Concepts](https://saky-semicolon.
 | **Models** | scikit-learn estimators and pipelines, any Python callable, PyTorch modules |
 | **Tabular perturbations** | `mcar`, `mar`, `mnar`, `feature_dropout`, `group_dropout`, `gaussian_noise`, `affine_shift`, `quantize`, `category_shift`, `subgroup_reweight` |
 | **Image perturbations** | `gaussian_blur`, `jpeg`, `brightness`, `contrast`, `occlusion`, `sensor_noise`, `salt_pepper` |
+| **Text perturbations** | `char_typos`, `word_dropout` (Python API, with texts wrapped in `TextArray`) |
 | **Search** | `afbd` (default), `lse`, `sobol`, `random`, `grid`; checkpoint and resume; deterministic cache |
 | **Statistics** | row, cluster and block bootstrap; paired differences; Holm and Benjamini–Hochberg; per-gate tests; Wilson intervals; subgroup minimum support |
 | **Metrics** | accuracy, balanced accuracy, MCC, F1, precision, recall, AUROC, AUPRC, Brier, NLL, ECE, AURC, MAE, MedAE, Max Error (`max_error`), RMSE, R² (parity-tested against scikit-learn) |
