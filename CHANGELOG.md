@@ -7,6 +7,7 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Documentation page "Reading the report", a section-by-section guide to `report.html`.
 - `python -m robustera` runs the CLI, like the `robustera` console script, for when the
   virtual environment's `bin` folder is not on `PATH`.
 - `quantize` tabular perturbation operator (rounds numeric features to multiples of
