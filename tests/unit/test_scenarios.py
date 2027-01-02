@@ -285,6 +285,48 @@ def test_quantize_rejects_categorical_and_immutable(tab):
         run("quantize", {"step": 0.5}, d, s, config={"features": ["id"]})
 
 
+def test_quantize_subnormal_step_and_width_underflow():
+    # Subnormal step where width = step * sd > 0, but col / width overflows float64.
+    x_overflow = np.array([-2.5, 0.0, 1.0, np.nan, 3.5])
+    d_overflow = EvalData.build(x_overflow[:, None], np.zeros(5, dtype=int), feature_names=["a"])
+    s_overflow = TabularSchema.infer(d_overflow.X)
+    out_ov, ev_ov = run("quantize", {"step": 5e-324}, d_overflow, s_overflow)
+    assert s_overflow["a"].scale * 5e-324 > 0.0
+    np.testing.assert_array_equal(out_ov.X["a"], x_overflow)
+    assert np.isfinite(ev_ov[0]["realised_severity"]) and ev_ov[0]["realised_severity"] == 0.0
+
+    # Subnormal step where width = step * sd underflows to 0.0 in float64.
+    x_underflow = np.array([0.0, 0.1, np.nan, 0.2, 0.3])
+    d_underflow = EvalData.build(x_underflow[:, None], np.zeros(5, dtype=int), feature_names=["a"])
+    s_underflow = TabularSchema.infer(d_underflow.X)
+    assert s_underflow["a"].scale * 5e-324 == 0.0
+    out_un, ev_un = run("quantize", {"step": 5e-324}, d_underflow, s_underflow)
+    np.testing.assert_array_equal(out_un.X["a"], x_underflow)
+    assert np.isfinite(ev_un[0]["realised_severity"]) and ev_un[0]["realised_severity"] == 0.0
+
+    # Mixed magnitudes with tiny positive width: values that would overflow col / width
+    # remain unchanged and finite, while smaller finite values remain safe and finite.
+    tiny_step = 1e-310
+    x_mixed = np.array([1.0, -1.0, 1e-200, np.nan])
+    d_mixed = EvalData.build(x_mixed[:, None], np.zeros(4, dtype=int), feature_names=["a"])
+    s_mixed = TabularSchema.infer(d_mixed.X)
+    out_mx, ev_mx = run("quantize", {"step": tiny_step}, d_mixed, s_mixed)
+    assert out_mx.X["a"][0] == 1.0
+    assert out_mx.X["a"][1] == -1.0
+    assert np.isfinite(out_mx.X["a"][2])
+    assert np.isnan(out_mx.X["a"][3])
+    assert np.isfinite(ev_mx[0]["realised_severity"]) and ev_mx[0]["realised_severity"] >= 0.0
+
+    # Ordinary step values keep exact existing quantization behavior.
+    x_norm = np.linspace(-3.0, 3.0, 25)
+    d_norm = EvalData.build(x_norm[:, None], np.zeros(25, dtype=int), feature_names=["a"])
+    s_norm = TabularSchema.infer(d_norm.X)
+    width = 0.5 * s_norm["a"].scale
+    out_norm, ev_norm = run("quantize", {"step": 0.5}, d_norm, s_norm)
+    np.testing.assert_allclose(out_norm.X["a"], np.round(x_norm / width) * width)
+    assert ev_norm[0]["realised_severity"] > 0.0
+
+
 @requires_pandas
 def test_label_invalidating_operator_rejected(tab):
     d, s = tab

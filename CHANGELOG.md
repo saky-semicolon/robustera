@@ -31,6 +31,8 @@ All notable changes are documented here. The format follows
   without being added to the CI workflow by name.
 
 ### Fixed
+- `quantize` guards against division overflow and bin-width underflow for extremely
+  small positive step sizes, preserving values already at floating-point precision.
 - The minimum Typer version is now 0.16. With Typer 0.9 to 0.15, which 0.1.0 allowed,
   the command line crashed with current Click releases, for example on `robustera --help`.
   pip keeps an installed Typer that meets the old bound, so this affected existing
