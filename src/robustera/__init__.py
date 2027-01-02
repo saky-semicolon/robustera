@@ -5,7 +5,14 @@ from robustera.adapters import CallableAdapter, SklearnAdapter, wrap_model
 from robustera.api import StressTest, default_space
 from robustera.core.budget import Budget
 from robustera.core.compare import ComparisonResult, compare_models
-from robustera.core.data import EvalData, FeatureSpec, ImageArray, Table, TabularSchema
+from robustera.core.data import (
+    EvalData,
+    FeatureSpec,
+    ImageArray,
+    Table,
+    TabularSchema,
+    TextArray,
+)
 from robustera.core.errors import (
     AdapterError,
     InvalidRunSpecError,
@@ -45,6 +52,7 @@ __all__ = [
     "StressTest",
     "Table",
     "TabularSchema",
+    "TextArray",
     "UnsafeOperationError",
     "__version__",
     "compare_models",

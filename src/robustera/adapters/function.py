@@ -30,7 +30,7 @@ class CallableAdapter(BaseAdapter):
         batch_size: int | None = None,
         name: str | None = None,
         label_mode: Literal["argmax", "predict"] = "argmax",
-        modality: Literal["tabular", "image", "any"] = "any",
+        modality: Literal["tabular", "image", "text", "any"] = "any",
     ) -> None:
         if predict_fn is None and predict_proba_fn is None:
             raise AdapterError("provide predict_fn and/or predict_proba_fn")

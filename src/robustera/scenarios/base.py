@@ -30,7 +30,7 @@ from robustera.core.errors import InvalidScenarioError
 from robustera.core.registry import Registry
 
 LabelPolicy = Literal["preserves", "resamples", "invalidates"]
-Modality = Literal["tabular", "image"]
+Modality = Literal["tabular", "image", "text"]
 
 
 class ParamSpec(BaseModel):
